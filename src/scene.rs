@@ -20,14 +20,39 @@ const CELL_THRESHOLD: f32 = 0.42; // where the summed gaussians form the membran
 
 // ---------------------------------------------------------------- JSON
 
+/// The graph JSON format this renderer reads. Bump it (here and in codegraph.py) whenever
+/// the format changes in a way older renderers or older graph builders would get wrong.
+pub const GRAPH_FORMAT: u32 = 1;
+
 #[derive(Deserialize, Clone)]
 pub struct Graph {
+    /// Absent in graphs written before the field existed, which are format 1.
+    #[serde(default = "format_one")]
+    pub format: u32,
     pub user: String,
     pub meta: Meta,
     pub themes: BTreeMap<String, Theme>,
     pub groups: Vec<Group>,
     pub nodes: Vec<Node>,
     pub edges: Vec<Edge>,
+}
+
+fn format_one() -> u32 {
+    1
+}
+
+impl Graph {
+    /// Parses the graph JSON and refuses a format this renderer does not know.
+    pub fn parse(json: &str) -> Result<Graph, String> {
+        let graph: Graph = serde_json::from_str(json).map_err(|e| format!("bad graph json: {e}"))?;
+        if graph.format != GRAPH_FORMAT {
+            return Err(format!(
+                "graph json is format {}, but this gh-render reads format {GRAPH_FORMAT}: update whichever side is older",
+                graph.format
+            ));
+        }
+        Ok(graph)
+    }
 }
 
 #[derive(Deserialize, Clone)]

@@ -6,6 +6,9 @@ branding:
   color: purple
 
 inputs:
+  graph:
+    description: Path to a graph JSON you built yourself (the format codegraph/codegraph.py writes). If set, the action only renders it, and user, config and token are not used.
+    default: ""
   user:
     description: GitHub user whose public repositories are drawn
     default: ${{ github.repository_owner }}
@@ -43,12 +46,15 @@ runs:
   using: composite
   steps:
     - uses: actions/setup-python@v5
+      if: inputs.graph == ''
       with:
         python-version: "3.12"
-    - shell: bash
+    - if: inputs.graph == ''
+      shell: bash
       run: pip install --quiet numpy==2.5.5
 
     - name: Build the graph data
+      if: inputs.graph == ''
       shell: bash
       env:
         GITHUB_TOKEN: ${{ inputs.token }}
@@ -58,6 +64,21 @@ runs:
       run: |
         mkdir -p "$GR_OUT"
         python "$GITHUB_ACTION_PATH/codegraph/codegraph.py" "$GR_USER" "$GR_OUT/code-graph-3d.json" ${GR_CONFIG:+--config "$GR_CONFIG"}
+
+    # A graph built outside the action goes where the built-in step would have put it, so
+    # the stamp, the render and the page all read it from the same place.
+    - name: Use the given graph
+      if: inputs.graph != ''
+      shell: bash
+      env:
+        GR_GRAPH: ${{ inputs.graph }}
+        GR_OUT: ${{ inputs.output }}
+      run: |
+        test -s "$GR_GRAPH" || { echo "::error::graph file '$GR_GRAPH' is missing or empty"; exit 1; }
+        mkdir -p "$GR_OUT"
+        if [ "$(realpath "$GR_GRAPH")" != "$(realpath -m "$GR_OUT/code-graph-3d.json")" ]; then
+          cp "$GR_GRAPH" "$GR_OUT/code-graph-3d.json"
+        fi
 
     # The layout is coarsened so it only changes when the graph really does: skip the (slow,
     # software) render unless the graph, the renderer or the settings changed since last time.

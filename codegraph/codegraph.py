@@ -33,6 +33,7 @@ MIN_SHARE = 0.05          # drop languages under 5% of a repo's bytes
 REG_TAU = 1.0             # regularization strength (Amini et al. 2013, Qin & Rohe 2013)
 K_RANGE = range(2, 6)     # candidate cluster counts for the eigengap heuristic
 SEED = 7
+GRAPH_FORMAT = 1        # the JSON format; must match GRAPH_FORMAT in src/scene.rs
 
 THEMES = {
     "dark": {
@@ -359,6 +360,7 @@ def main():
             node.update(kind="lang", name=langs[i - n_r], created=first[langs[i - n_r]])
         nodes.append(node)
     out = {
+        "format": GRAPH_FORMAT,
         "user": args.user,
         "meta": {"repos": n_r, "languages": len(langs), "featured": sum(1 for r in repos if r["label"]),
                  "k": int(k), "eigengap": round(float(vals[k] - vals[k - 1]), 3),

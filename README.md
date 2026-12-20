@@ -81,6 +81,7 @@ between dark and light by itself.
 
 | input | default | |
 |---|---|---|
+| `graph` | none | a graph JSON you built yourself; the action then only renders it (see below) |
 | `user` | repo owner | whose public repos to draw |
 | `config` | none | JSON file choosing featured / merged / extra / hidden repos |
 | `output` | `assets` | where the images, graph JSON and render stamp go |
@@ -107,6 +108,25 @@ unchanged.
 
 Featured repos get large labelled nodes. Without `featured`, the 10 repos with the most code are
 featured (`auto_feature` sets how many). Private repos are always skipped.
+
+### Bring your own graph
+
+The action has two halves: `codegraph/codegraph.py` turns a GitHub profile into a graph JSON,
+and the renderer draws that JSON. To keep the graph logic in your own repo, run your copy of
+the script (or anything that writes the same format) first and pass its output as `graph`:
+
+```yaml
+- run: python scripts/codegraph.py ${{ github.repository_owner }} assets/code-graph-3d.json --config code-graph.json
+  env:
+    GITHUB_TOKEN: ${{ github.token }}
+- uses: rohand2290/gh-render@v1
+  with:
+    graph: assets/code-graph-3d.json
+```
+
+The JSON carries a `format` number. The renderer refuses a format it does not know, so if
+gh-render changes the format, the build fails with a message instead of drawing something
+wrong; update your script to match.
 
 ### The interactive page
 

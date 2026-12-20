@@ -41,7 +41,7 @@ impl App {
     /// Sets up the GPU on `canvas` (sized in device pixels) for the graph JSON, in `theme`.
     pub async fn create(canvas: HtmlCanvasElement, json: String, theme: String) -> Result<App, JsValue> {
         console_error_panic_hook::set_once();
-        let graph: Graph = serde_json::from_str(&json).map_err(js_err)?;
+        let graph = Graph::parse(&json).map_err(js_err)?;
         let (w, h) = (canvas.width().max(1), canvas.height().max(1));
         let instance = wgpu::util::new_instance_with_webgpu_detection(wgpu::InstanceDescriptor::new_without_display_handle()).await;
         let surface = instance.create_surface(wgpu::SurfaceTarget::Canvas(canvas)).map_err(js_err)?;

@@ -174,7 +174,10 @@ fn write_png(path: &std::path::Path, rgba: &[u8], w: u32, h: u32) {
 
 fn main() {
     let args = parse_args();
-    let graph: Graph = serde_json::from_str(&fs::read_to_string(&args.graph).expect("cannot read graph json")).expect("bad graph json");
+    let graph = Graph::parse(&fs::read_to_string(&args.graph).expect("cannot read graph json")).unwrap_or_else(|e| {
+        eprintln!("{e}");
+        std::process::exit(1)
+    });
     fs::create_dir_all(&args.outdir).expect("cannot create outdir");
     let fonts = card::Fonts::load();
     let (pw, _) = card::Canvas::size(CARD_W, PICTURE_H, args.scale);

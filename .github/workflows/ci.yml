@@ -32,3 +32,31 @@ jobs:
         with:
           name: render
           path: out
+
+  # The same, with a graph built outside the action (the `graph` input).
+  graph-input:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet numpy==2.5.5
+      - run: python codegraph/codegraph.py ${{ github.repository_owner }} prebuilt/graph.json
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - id: render
+        uses: ./
+        with:
+          graph: prebuilt/graph.json
+          user: nobody-should-be-fetched
+          output: out
+          fps: "8"
+          scale: "1"
+      - name: Check the outputs
+        run: |
+          test "${{ steps.render.outputs.rendered }}" = true
+          cmp prebuilt/graph.json out/code-graph-3d.json
+          for f in code-graph-3d-dark.avif code-graph-3d-light.avif code-graph-3d-still.svg; do
+            test -s "out/$f" || { echo "missing out/$f"; exit 1; }
+          done
