@@ -6,16 +6,16 @@ languages they are written in, clusters it with regularized spectral
 clustering, and lays it out in 3D (spectral embedding as the seed of a force
 simulation, rotated onto its principal axes). Everything visual (the animated
 README image, its still version and the interactive page) is drawn from the
-JSON this writes by scripts/render3d (Rust + wgpu).
+JSON this writes by the gh-render renderer (Rust + wgpu).
 
 The layout is computed from coarsened inputs, so ordinary pushes (which shift
 byte counts a little) leave the JSON unchanged and the workflow skips the
 re-render. Only numpy and the standard library are used.
 
 Which repos are featured, merged, pulled in from other owners or hidden is set
-in codegraph.json next to this script.
+in a JSON config (see the README); without one, the largest repos are featured.
 
-usage: codegraph.py USER OUT.json [--cache FILE]
+usage: codegraph.py USER OUT.json [--config FILE] [--cache FILE]
 """
 
 import argparse
@@ -123,7 +123,12 @@ def curate(repos, cfg, user):
                     "pushed": max(p["pushed"] for p in parts), "langs": langs, "url": url})
         merged_away.update(members)
     out += [r for r in repos if r["name"] not in merged_away and r["name"].lower() not in hide]
-    featured = cfg.get("featured", {})
+    featured = cfg.get("featured")
+    if featured is None:
+        # no choice made: feature the repos with the most code
+        size = lambda r: sum(r["langs"].values())
+        top = sorted(out, key=size, reverse=True)[:cfg.get("auto_feature", 10)]
+        featured = {r["name"]: r["name"].split("/")[-1] for r in top}
     for r in out:
         r["label"] = featured.get(r["name"])
         if not r.get("url"):
@@ -283,11 +288,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("user")
     ap.add_argument("out", help="where to write the graph JSON for render3d")
+    ap.add_argument("--config", help="featured / merge / extra / hide settings (JSON)")
     ap.add_argument("--cache", help="read/write fetched data here (for local runs)")
     args = ap.parse_args()
 
-    cfg_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "codegraph.json")
-    cfg = json.load(open(cfg_path)) if os.path.exists(cfg_path) else {}
+    cfg = json.load(open(args.config)) if args.config else {}
     if args.cache and os.path.exists(args.cache):
         repos = json.load(open(args.cache))
     else:

@@ -1,0 +1,34 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  # Runs the action exactly as a user would, at small settings so it stays quick on lavapipe.
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: render
+        uses: ./
+        with:
+          output: out
+          fps: "8"
+          scale: "1"
+          footer: "gh-render CI · ${{ github.sha }}"
+          site: _site
+      - name: Check the outputs
+        run: |
+          test "${{ steps.render.outputs.rendered }}" = true
+          for f in code-graph-3d.json code-graph-3d-dark.avif code-graph-3d-light.avif code-graph-3d-still.svg code-graph-3d.sha256; do
+            test -s "out/$f" || { echo "missing out/$f"; exit 1; }
+          done
+          test -s _site/render3d_bg.wasm && test -s _site/index.html
+          ls -la out _site
+      - uses: actions/upload-artifact@v4
+        with:
+          name: render
+          path: out

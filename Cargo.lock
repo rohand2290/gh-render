@@ -280,6 +280,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "gh-render"
+version = "0.3.0"
+dependencies = [
+ "ab_glyph",
+ "bytemuck",
+ "console_error_panic_hook",
+ "glam",
+ "js-sys",
+ "png",
+ "pollster",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "webp-animation",
+ "wgpu",
+]
+
+[[package]]
 name = "gl_generator"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -853,26 +873,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed2bf2547551a7053d6fdfafda3f938979645c44812fbfcda098faae3f1a362d"
 dependencies = [
  "bitflags",
-]
-
-[[package]]
-name = "render3d"
-version = "0.2.0"
-dependencies = [
- "ab_glyph",
- "bytemuck",
- "console_error_panic_hook",
- "glam",
- "js-sys",
- "png",
- "pollster",
- "serde",
- "serde_json",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "webp-animation",
- "wgpu",
 ]
 
 [[package]]

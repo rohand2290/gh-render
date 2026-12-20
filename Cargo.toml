@@ -1,15 +1,18 @@
 [package]
-name = "render3d"
-version = "0.2.0"
+name = "gh-render"
+version = "0.3.0"
 edition = "2024"
-description = "Draws the spectral code graph in 3D with wgpu: the README animation (native, lavapipe on CI) and the interactive page (WebAssembly + WebGPU)"
+description = "3D renderer for GitHub Actions runners with no GPU: draws a spectral code graph of a GitHub profile as an animated AVIF (wgpu on Mesa lavapipe) and as an interactive WebGPU page"
+license = "MIT"
+repository = "https://github.com/rohand2290/gh-render"
 publish = false
 
 [lib]
+name = "render3d"
 crate-type = ["cdylib", "rlib"]
 
 [[bin]]
-name = "render3d"
+name = "gh-render"
 path = "src/main.rs"
 
 [dependencies]

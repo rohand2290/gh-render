@@ -2,7 +2,7 @@
 //! its labels drawn into every frame (card.rs), and a still SVG card for people who prefer
 //! reduced motion.
 //!
-//! usage: render3d GRAPH.json OUTDIR [--scale S] [--fps N] [--crf Q] [--dump DIR]
+//! usage: render3d GRAPH.json OUTDIR [--scale S] [--fps N] [--crf Q] [--footer TEXT] [--dump DIR]
 //! Needs ffmpeg with an AV1 encoder (libsvtav1 or libaom-av1) on the PATH.
 
 mod card;
@@ -18,7 +18,7 @@ use render3d::{
 
 const SUPERSAMPLE: u32 = 2;
 const TARGET_FMT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
-const HINT: &str = "ray-traced with Rust + wgpu on a GitHub runner with no GPU (Mesa lavapipe) · explore it live: rdesh.xyz/rohand2290";
+const FOOTER: &str = "ray-traced with gh-render (Rust + wgpu) on a GitHub runner with no GPU (Mesa lavapipe)";
 /// The card's layout size (the SVG's units); `--scale` sets how many pixels a unit gets.
 const CARD_W: f32 = 800.0;
 const PICTURE_H: f32 = 450.0;
@@ -29,13 +29,14 @@ struct Args {
     scale: f32,
     fps: f32,
     crf: u32,
+    footer: String,
     dump: Option<PathBuf>,
 }
 
 fn parse_args() -> Args {
-    let usage = "usage: render3d GRAPH.json OUTDIR [--scale S] [--fps N] [--crf Q] [--dump DIR]";
+    let usage = "usage: render3d GRAPH.json OUTDIR [--scale S] [--fps N] [--crf Q] [--footer TEXT] [--dump DIR]";
     let mut it = std::env::args().skip(1);
-    let mut a = Args { graph: PathBuf::new(), outdir: PathBuf::new(), scale: 1.5, fps: 24.0, crf: 32, dump: None };
+    let mut a = Args { graph: PathBuf::new(), outdir: PathBuf::new(), scale: 1.5, fps: 24.0, crf: 32, footer: FOOTER.into(), dump: None };
     let mut pos = Vec::new();
     while let Some(arg) = it.next() {
         let mut val = || it.next().expect(usage);
@@ -43,6 +44,7 @@ fn parse_args() -> Args {
             "--scale" => a.scale = val().parse().expect(usage),
             "--fps" => a.fps = val().parse().expect(usage),
             "--crf" => a.crf = val().parse().expect(usage),
+            "--footer" => a.footer = val(),
             "--dump" => a.dump = Some(val().into()),
             _ => pos.push(PathBuf::from(arg)),
         }
@@ -196,7 +198,7 @@ fn main() {
         // featured repos are labelled throughout, languages while their group is visited
         let labelled: Vec<usize> = (0..scene.nodes.len()).filter(|&i| !matches!(graph.nodes[i].kind.as_str(), "repo")).collect();
         let mut anchors = vec![0usize; labelled.len()];
-        let base = card::base(&scene, &fonts, CARD_W, PICTURE_H, args.scale, HINT);
+        let base = card::base(&scene, &fonts, CARD_W, PICTURE_H, args.scale, &args.footer);
         let (top, _) = base.picture_rows(PICTURE_H);
         let path = args.outdir.join(format!("code-graph-3d-{theme}.avif"));
         let mut enc = card::AvifEncoder::new(&path, base.w, base.h, args.fps, args.crf);
@@ -257,7 +259,7 @@ fn main() {
     let (cw, chh) = (CARD_W as u32, PICTURE_H as u32);
     for (theme, scene, labels, webp) in &stills {
         let still = Still { labels, mime: "image/webp", image: webp };
-        let svg = overlay::still(scene, theme, cw, chh, &still, HINT);
+        let svg = overlay::still(scene, theme, cw, chh, &still, &args.footer);
         let path = args.outdir.join(format!("code-graph-3d-still-{theme}.svg"));
         fs::write(&path, &svg).expect("write svg");
         eprintln!("{} ({} KiB)", path.display(), svg.len() / 1024);
@@ -269,7 +271,7 @@ fn main() {
         (&l.1, &Still { labels: &l.2, mime: "image/webp", image: &l.3 }),
         cw,
         chh,
-        HINT,
+        &args.footer,
     );
     let path = args.outdir.join("code-graph-3d-still.svg");
     fs::write(&path, &svg).expect("write svg");

@@ -1,0 +1,130 @@
+name: gh-render
+description: Render a GitHub profile's projects as a ray-traced 3D graph (animated AVIF + still SVG) on a runner with no GPU
+author: rohand2290
+branding:
+  icon: box
+  color: purple
+
+inputs:
+  user:
+    description: GitHub user whose public repositories are drawn
+    default: ${{ github.repository_owner }}
+  config:
+    description: Path to a JSON config (featured / merge / extra / hide). Optional; without it the largest repos are featured.
+    default: ""
+  output:
+    description: Directory to write the images, the graph JSON and the render stamp to
+    default: assets
+  fps:
+    description: Frames per second of the animation
+    default: "24"
+  scale:
+    description: Pixels per layout unit (1 = 800 px wide card, 1.5 = 1200 px). Render time grows with its square.
+    default: "1.5"
+  quality:
+    description: AV1 CRF (lower = better and bigger; 28-38 is sensible)
+    default: "32"
+  footer:
+    description: The card's last line of text. Optional.
+    default: ""
+  site:
+    description: If set, also build the interactive WebGPU page into this directory (deploy it with actions/deploy-pages)
+    default: ""
+  token:
+    description: Token for the GitHub API (public data only)
+    default: ${{ github.token }}
+
+outputs:
+  rendered:
+    description: "'true' if the images were re-rendered, empty if the graph and settings were unchanged"
+    value: ${{ steps.stamp.outputs.render }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - shell: bash
+      run: pip install --quiet numpy==2.5.5
+
+    - name: Build the graph data
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.token }}
+        GR_USER: ${{ inputs.user }}
+        GR_CONFIG: ${{ inputs.config }}
+        GR_OUT: ${{ inputs.output }}
+      run: |
+        mkdir -p "$GR_OUT"
+        python "$GITHUB_ACTION_PATH/codegraph/codegraph.py" "$GR_USER" "$GR_OUT/code-graph-3d.json" ${GR_CONFIG:+--config "$GR_CONFIG"}
+
+    # The layout is coarsened so it only changes when the graph really does: skip the (slow,
+    # software) render unless the graph, the renderer or the settings changed since last time.
+    - name: Does the render need updating?
+      id: stamp
+      shell: bash
+      env:
+        GR_OUT: ${{ inputs.output }}
+        GR_SETTINGS: ${{ inputs.fps }} ${{ inputs.scale }} ${{ inputs.quality }} ${{ inputs.footer }}
+      run: |
+        out=$(cd "$GR_OUT" && pwd)
+        cd "$GITHUB_ACTION_PATH"
+        want=$( (cat "$out/code-graph-3d.json" Cargo.lock Cargo.toml $(find src fonts -type f | LC_ALL=C sort); echo "$GR_SETTINGS") | sha256sum | cut -d' ' -f1)
+        echo "want=$want" >> "$GITHUB_OUTPUT"
+        if [ "$want" = "$(cat "$out/code-graph-3d.sha256" 2>/dev/null)" ]; then
+          echo "render up to date"
+        else
+          echo "render=true" >> "$GITHUB_OUTPUT"
+        fi
+
+    # No GPU on the runner: wgpu renders on Mesa's lavapipe, a software Vulkan driver, and
+    # ffmpeg encodes the frames as AV1 (animated AVIF).
+    - name: Install lavapipe and ffmpeg
+      if: steps.stamp.outputs.render == 'true'
+      shell: bash
+      run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends mesa-vulkan-drivers ffmpeg
+    - uses: Swatinem/rust-cache@v2
+      if: steps.stamp.outputs.render == 'true' || inputs.site != ''
+      with:
+        workspaces: ${{ github.action_path }}
+    - name: Render (wgpu on lavapipe)
+      if: steps.stamp.outputs.render == 'true'
+      shell: bash
+      env:
+        WGPU_BACKEND: vulkan
+        GR_OUT: ${{ inputs.output }}
+        GR_FPS: ${{ inputs.fps }}
+        GR_SCALE: ${{ inputs.scale }}
+        GR_CRF: ${{ inputs.quality }}
+        GR_FOOTER: ${{ inputs.footer }}
+        GR_WANT: ${{ steps.stamp.outputs.want }}
+      run: |
+        cargo build --release --locked --manifest-path "$GITHUB_ACTION_PATH/Cargo.toml"
+        "$GITHUB_ACTION_PATH/target/release/gh-render" "$GR_OUT/code-graph-3d.json" "$GR_OUT" \
+          --fps "$GR_FPS" --scale "$GR_SCALE" --crf "$GR_CRF" ${GR_FOOTER:+--footer "$GR_FOOTER"}
+        # only after a successful render, so a failed one is retried next time
+        echo "$GR_WANT" > "$GR_OUT/code-graph-3d.sha256"
+
+    # The interactive page: the same renderer compiled to WebAssembly.
+    - name: wasm-bindgen version
+      id: wb
+      if: inputs.site != ''
+      shell: bash
+      run: |
+        rustup target add wasm32-unknown-unknown
+        echo "version=$(grep -A1 '^name = "wasm-bindgen"$' "$GITHUB_ACTION_PATH/Cargo.lock" | sed -n 's/^version = "\(.*\)"/\1/p')" >> "$GITHUB_OUTPUT"
+    - uses: taiki-e/install-action@v2
+      if: inputs.site != ''
+      with:
+        tool: wasm-bindgen@${{ steps.wb.outputs.version }}
+    - name: Build the interactive page
+      if: inputs.site != ''
+      shell: bash
+      env:
+        GR_OUT: ${{ inputs.output }}
+        GR_SITE: ${{ inputs.site }}
+      run: |
+        "$GITHUB_ACTION_PATH/build-site.sh" "$GR_OUT" "$GR_SITE"
+        # the page's fallback when the browser has neither WebGPU nor WebGL2
+        test -e "$GR_SITE/code-graph-3d-still-dark.svg" || echo "::warning::no still images in $GR_OUT yet; the page has no fallback picture"

@@ -52,7 +52,7 @@
     <h1>~/code-graph</h1>
     <p class="sub" id="sub">loading…</p>
   </div>
-  <a href="https://github.com/rohand2290" class="sub">github.com/rohand2290 ↗</a>
+  <a id="profile" class="sub" href="https://github.com/"></a>
 </header>
 <div id="stage">
   <canvas id="c" tabindex="0" aria-label="Interactive 3D graph of repositories and languages"></canvas>
@@ -65,9 +65,9 @@
 <footer>
   drag to orbit · scroll or pinch to zoom · click a cluster to fly there · click a sphere to open the repository<br>
   Spheres are repositories, cubes are languages, edges are each language's share of a repo's bytes; colours are spectral
-  clusters (k-means++ on regularized Laplacian eigenvectors). Drawn by the same Rust + wgpu renderer as my
-  <a href="https://github.com/rohand2290">README</a>'s animation, compiled to WebAssembly ·
-  <a href="https://github.com/rohand2290/rohand2290/tree/main/scripts/render3d">source</a>
+  clusters (k-means++ on regularized Laplacian eigenvectors). Drawn by the same Rust + wgpu renderer as the
+  <a id="readme" href="https://github.com/">README</a>'s animation, compiled to WebAssembly ·
+  made with <a href="https://github.com/rohand2290/gh-render">gh-render</a>
 </footer>
 <script type="module">
 import init, { App } from "./render3d.js";
@@ -90,6 +90,9 @@ function applyTheme() {
 const nodes = graph.nodes;
 const firstYear = Math.min(...nodes.filter((n) => n.kind !== "lang").map((n) => +n.created.slice(0, 4)));
 $("sub").textContent = `${graph.meta.repos} projects since ${firstYear}, clustered by the languages they are written in`;
+for (const a of [$("profile"), $("readme")]) a.href = `https://github.com/${encodeURIComponent(graph.user)}`;
+$("profile").textContent = `github.com/${graph.user} ↗`;
+document.title = `~/code-graph · ${graph.user}`;
 const repoCount = nodes.map((_, i) => graph.edges.filter((e) => e.b === i).length);
 
 // labels: featured repos always, languages while their cluster is selected

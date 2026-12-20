@@ -2,7 +2,7 @@
 # Builds the interactive page into OUTDIR: the renderer compiled to WebAssembly, its JS glue,
 # the page, the graph data and the still images (shown if the browser has no WebGPU/WebGL2).
 #
-# usage: scripts/render3d/build-site.sh ASSETS_DIR OUTDIR
+# usage: build-site.sh ASSETS_DIR OUTDIR
 # needs: rustup target wasm32-unknown-unknown, and wasm-bindgen-cli at the version in Cargo.lock
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -13,5 +13,5 @@ cargo build --release --locked --lib --target wasm32-unknown-unknown --manifest-
 wasm-bindgen --target web --no-typescript --out-dir "$out" "$here/target/wasm32-unknown-unknown/release/render3d.wasm"
 cp "$here/web/index.html" "$out/"
 cp "$assets/code-graph-3d.json" "$out/graph.json"
-cp "$assets"/code-graph-3d-still-*.svg "$out/"
+cp "$assets"/code-graph-3d-still-*.svg "$out/" 2>/dev/null || echo "no still images in $assets: the page will have no fallback picture"
 echo "site built in $out"
